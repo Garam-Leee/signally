@@ -13,7 +13,7 @@ export default function Home() {
       : "maplibre";
   return (
     <MapView
-      allowDemo={pages || process.env.NODE_ENV === "development"}
+      allowDemo={false}
       naverClientId={naverClientId}
       initialProvider={initialProvider}
     />
