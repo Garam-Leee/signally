@@ -30,10 +30,17 @@ export function MapView({
   allowDemo,
   naverClientId,
   initialProvider,
+  intersectionSnapshot,
+  historicalSignals,
 }: {
   allowDemo: boolean;
   naverClientId: string;
   initialProvider: MapProvider;
+  intersectionSnapshot?: VisibleCrossing[];
+  historicalSignals?: Record<
+    string,
+    { observedAt: number; lines: readonly string[] }
+  >;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
@@ -44,7 +51,9 @@ export function MapView({
     "loading",
   );
   const [mode, setMode] = useState<DataMode>(allowDemo ? "DEMO" : "LIVE");
-  const [crossings, setCrossings] = useState<VisibleCrossing[]>([]);
+  const [crossings, setCrossings] = useState<VisibleCrossing[]>(
+    intersectionSnapshot ?? [],
+  );
   const [selected, setSelected] = useState<string | null>(null);
   const [dataError, setDataError] = useState(false);
   const [{ now, start }, setClock] = useState({ now: 0, start: 0 });
@@ -135,6 +144,7 @@ export function MapView({
 
   useEffect(() => {
     if (!bounds || mapState !== "ready") return;
+    if (intersectionSnapshot) return;
     const controller = new AbortController();
     const provider = mode === "DEMO" ? demoProvider : liveProvider;
     provider
@@ -155,7 +165,7 @@ export function MapView({
         }
       });
     return () => controller.abort();
-  }, [bounds, mapState, mode]);
+  }, [bounds, mapState, mode, intersectionSnapshot]);
 
   function changeMode(next: DataMode) {
     if (next === mode) return;
@@ -310,7 +320,9 @@ export function MapView({
             <Icon name="info" className="size-4" />
             {mode === "DEMO"
               ? "DEMO · 실제 신호 아님"
-              : "LIVE · 신호 연결 준비 중"}
+              : intersectionSnapshot
+                ? "서울시 교차로 위치 · 2026-10-20"
+                : "LIVE · 신호 연결 준비 중"}
           </p>
         </div>
         {(allowDemo || (provider === "naver" && mapState === "error")) && (
@@ -358,6 +370,8 @@ export function MapView({
           reading={active ? displayReading(active, mode, now, start) : null}
           mode={mode}
           count={crossings.length}
+          intersectionSnapshot={Boolean(intersectionSnapshot)}
+          historicalSignal={active ? historicalSignals?.[active.id] : undefined}
           close={() => setSelected(null)}
         />
       </div>
