@@ -219,6 +219,17 @@ export async function probeMap() {
   return { issue: null, rows: rows.length };
 }
 
+export async function probeSignal(itstId: string) {
+  const response = await request(
+    "signal",
+    { itstId, pageNo: "1", numOfRows: "1" },
+    true,
+  );
+  if (!response.ok) return { itstId, issue: response.issue, signal: null };
+  const signal = normalizeSignal(response.payload, itstId, Date.now());
+  return { itstId, issue: signal ? null : ("invalid" as const), signal };
+}
+
 async function readMap() {
   const rows = new Map<string, Crossroad>();
   const pages = new Set<string>();
