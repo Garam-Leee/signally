@@ -1,5 +1,7 @@
 import "server-only";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { get } from "node:https";
+import { join } from "node:path";
 import {
   mapPage,
   nearbyCrossroads,
@@ -8,6 +10,8 @@ import {
 } from "./data.ts";
 import {
   acquireRequestLock,
+  budgetDirectory,
+  missingFile,
   readRequestState,
   releaseRequestLock,
   reserveCall,
@@ -22,6 +26,11 @@ import {
 const root = "https://t-data.seoul.go.kr/apig/apiman-gateway/tapi/";
 const pageLimit = 30;
 const pageSize = 100;
+const firstPageCache = join(
+  budgetDirectory,
+  `map-page-1-size-${pageSize}.json`,
+);
+const mapCacheTtl = 24 * 60 * 60 * 1000;
 export type Issue =
   | Exclude<ConnectionStatus, "ok" | "empty">
   | "missing-key"
@@ -84,6 +93,47 @@ function download(url: URL, validate: (payload: unknown) => boolean) {
   });
 }
 
+async function readFirstMapPage() {
+  const text = await readFile(firstPageCache, "utf8").catch(
+    (error: unknown) => {
+      if (missingFile(error)) return null;
+      throw error;
+    },
+  );
+  if (text === null) return null;
+  try {
+    const cached: unknown = JSON.parse(text);
+    if (
+      cached === null ||
+      typeof cached !== "object" ||
+      !("at" in cached) ||
+      !("payload" in cached)
+    )
+      return null;
+    const { at, payload } = cached;
+    if (typeof at !== "number") return null;
+    const age = Date.now() - at;
+    if (age >= 0 && age < mapCacheTtl && mapPage.safeParse(payload).success) {
+      return payload;
+    }
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  return null;
+}
+
+async function saveFirstMapPage(at: number, payload: unknown) {
+  const rows = mapPage.parse(payload).map((row) => ({
+    itstId: row.itstId,
+    itstNm: row.itstNm,
+    mapCtptIntLat: row.latitude,
+    mapCtptIntLot: row.longitude,
+  }));
+  const next = firstPageCache + ".new";
+  await writeFile(next, JSON.stringify({ at, payload: rows }), { mode: 0o600 });
+  await rename(next, firstPageCache);
+}
+
 async function request(
   api: "map" | "signal",
   params: Record<string, string>,
@@ -107,6 +157,14 @@ async function request(
     if (!key) return { ok: false, issue: "missing-key" };
     if (!probe && !state.mapProbePassed)
       return { ok: false, issue: "probe-required" };
+    const firstMapPage =
+      api === "map" &&
+      params.pageNo === "1" &&
+      params.numOfRows === String(pageSize);
+    if (firstMapPage && !probe) {
+      const payload = await readFirstMapPage();
+      if (payload !== null) return { ok: true, payload };
+    }
     if (!(await reserveCall())) return { ok: false, issue: "budget" };
     resultSaved = false;
     const url = new URL(
@@ -135,6 +193,9 @@ async function request(
       };
     }
     await saveRequestState(state);
+    if (firstMapPage && result.status === "ok") {
+      await saveFirstMapPage(at, result.payload);
+    }
     resultSaved = true;
     return result.status === "ok" || result.status === "empty"
       ? { ok: true, payload: result.payload }
