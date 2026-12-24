@@ -13,6 +13,7 @@ export function CrossingBottomSheet({
   mode,
   count,
   intersectionSnapshot,
+  localLive,
   historicalSignal,
   close,
   sheetRef,
@@ -22,6 +23,7 @@ export function CrossingBottomSheet({
   mode: DataMode;
   count: number;
   intersectionSnapshot?: boolean;
+  localLive?: boolean;
   historicalSignal?: { observedAt: number; lines: readonly string[] };
   close: () => void;
   sheetRef: Ref<HTMLElement>;
@@ -135,7 +137,9 @@ export function CrossingBottomSheet({
                 {intersectionSnapshot
                   ? `공개 CSV 위치 ${count}곳 · 실시간 신호 미검증`
                   : mode === "LIVE"
-                    ? "실시간 데이터 연결 준비 중"
+                    ? localLive
+                      ? "난곡사거리 횡단보도 마커를 눌러 상태를 확인하세요."
+                      : "실시간 데이터 연결 준비 중"
                     : count
                       ? `현재 지도에 데모 신호 ${count}개`
                       : "현재 지도에 데모 신호가 없어요"}

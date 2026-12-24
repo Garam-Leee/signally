@@ -566,3 +566,23 @@ body:has(.signal-map) {
     transition-duration: 0s !important;
   }
 }
+
+.local-live-controls {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--toolbar-top) + 86px);
+  left: var(--gutter);
+  max-width: min(290px, calc(100% - 110px));
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #fff;
+  color: #172b24;
+  font-size: 0.72rem;
+}
+
+.local-live-controls button {
+  border-radius: 8px;
+  background: #065f46;
+  color: #fff;
+  padding: 6px 10px;
+}

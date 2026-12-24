@@ -6,6 +6,7 @@ import type { MapCallbacks, MapEngine } from "./map-engine";
 export function createLibreMap(
   container: HTMLElement,
   callbacks: MapCallbacks,
+  initialZoom = homeZoom,
 ): MapEngine {
   setWorkerUrl(
     mapAssetPath("/map-assets/maplibre-gl-worker.mjs") + "?v=" + getVersion(),
@@ -14,7 +15,7 @@ export function createLibreMap(
     container,
     style: "https://tiles.openfreemap.org/styles/positron",
     center,
-    zoom: homeZoom,
+    zoom: initialZoom,
     minZoom: 3,
     maxZoom: 20,
     bearing: 0,
