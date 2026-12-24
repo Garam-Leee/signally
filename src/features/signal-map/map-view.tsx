@@ -92,6 +92,7 @@ export function MapView({
               naverClientId,
               { ready, error },
               controller.signal,
+              initialZoom,
             )
           : createLibreMap(element, { ready, error }, initialZoom);
       if (!instance) return;
@@ -305,7 +306,7 @@ export function MapView({
       </header>
       <div className="map-stage">
         <div
-          className={`map-canvas map-provider-${provider}`}
+          className="map-canvas"
           key={provider}
           ref={container}
           aria-label="신호등 탐색 지도"

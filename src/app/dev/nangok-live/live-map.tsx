@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { MapProvider } from "@/features/signal-map/map-engine";
 import { MapView } from "@/features/signal-map/map-view";
 import type { VisibleCrossing } from "@/features/signal-map/crossing-data";
 import { refreshNangokSignals } from "./actions";
@@ -10,8 +11,12 @@ const intervalMs = 7_000;
 
 export function NangokLiveMap({
   initialRows,
+  naverClientId = "",
+  initialProvider = "maplibre",
 }: {
   initialRows: VisibleCrossing[];
+  naverClientId?: string;
+  initialProvider?: MapProvider;
 }) {
   const [rows, setRows] = useState(initialRows);
   const [running, setRunning] = useState(false);
@@ -108,8 +113,8 @@ export function NangokLiveMap({
   return (
     <MapView
       allowDemo={false}
-      naverClientId=""
-      initialProvider="maplibre"
+      naverClientId={naverClientId}
+      initialProvider={initialProvider}
       localLive={{
         rows,
         controls: (

@@ -44,7 +44,7 @@ body:has(.signal-map) {
 .marker-overlay-pane {
   inset: 0 auto auto 0;
 }
-.map-provider-naver {
+.map-canvas {
   width: 100%;
   height: 100%;
 }

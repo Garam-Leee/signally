@@ -7,13 +7,14 @@ export async function createNaverMap(
   clientId: string,
   callbacks: MapCallbacks,
   signal: AbortSignal,
+  initialZoom = homeZoom,
 ): Promise<MapEngine | null> {
   const maps = await loadNaverMaps(clientId);
   if (signal.aborted) return null;
   const latLng = ([lng, lat]: Coordinate) => new maps.LatLng(lat, lng);
   const map = new maps.Map(container, {
     center: latLng(center),
-    zoom: Math.round(homeZoom),
+    zoom: Math.round(initialZoom),
     minZoom: 3,
     maxZoom: 20,
     draggable: true,
