@@ -42,6 +42,29 @@ test("live countdown requires a verified transition and stops on expiry", () => 
   assert.equal(displayReading(verified, "LIVE", 7000, 0).status, "STALE");
 });
 
+test("live estimate holds the last color only before its verified boundary and age limit", () => {
+  const reading: VisibleCrossing = {
+    ...crossing,
+    reading: {
+      status: "RED",
+      observedAt: 1_000,
+      validUntil: 11_000,
+      estimateUntil: 19_000,
+      transition: { at: 16_000, next: "GREEN", verified: true },
+    },
+  };
+  assert.deepEqual(displayReading(reading, "LIVE", 12_000, 0), {
+    status: "RED",
+    seconds: 4,
+    next: "GREEN",
+    observedAt: 1_000,
+    estimated: true,
+  });
+  assert.equal(displayReading(reading, "LIVE", 16_000, 0).status, "STALE");
+  reading.reading.transition = { at: 22_000, next: "GREEN", verified: true };
+  assert.equal(displayReading(reading, "LIVE", 19_000, 0).status, "STALE");
+});
+
 test("local demo only returns crossings in view and live does not reuse them", async () => {
   const inside = {
     west: 126.914,

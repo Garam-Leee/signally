@@ -70,6 +70,7 @@ export function CrossingBottomSheet({
             </div>
             {reading.seconds !== null && reading.next ? (
               <p className="sheet-count">
+                {reading.estimated ? "약 " : ""}
                 {reading.seconds}
                 <span>초</span>
               </p>
@@ -109,13 +110,15 @@ export function CrossingBottomSheet({
                 ? "서울시 교차로 MAP"
                 : mode === "DEMO"
                   ? "DEMO · 시뮬레이션"
-                  : reading.status === "STALE"
-                    ? "LIVE · 지연"
-                    : reading.observedAt === null ||
-                        reading.status === "UNAVAILABLE" ||
-                        reading.status === "UNKNOWN"
-                      ? "LIVE · 미제공"
-                      : "LIVE · 실시간"}
+                  : reading.estimated
+                    ? "LIVE · 마지막 패킷 기반 추정"
+                    : reading.status === "STALE"
+                      ? "LIVE · 지연"
+                      : reading.observedAt === null ||
+                          reading.status === "UNAVAILABLE" ||
+                          reading.status === "UNKNOWN"
+                        ? "LIVE · 미제공"
+                        : "LIVE · 실시간"}
             </span>
           </div>
         </div>

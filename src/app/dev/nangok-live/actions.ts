@@ -43,7 +43,8 @@ function markerRows(
   signal: Awaited<ReturnType<typeof probeSignal>>["signal"],
 ): VisibleCrossing[] {
   return crossings.map(({ group, ...crossing }) => {
-    const raw = signal?.readings.find(({ code }) => code === group)?.rawState;
+    const reading = signal?.readings.find(({ code }) => code === group);
+    const raw = reading?.rawState;
     const status: SignalReading["status"] =
       raw === "stop-And-Remain"
         ? "RED"
@@ -52,6 +53,23 @@ function markerRows(
           ? "GREEN"
           : "UNKNOWN";
     const observedAt = signal?.timestamp ?? null;
+    // Time is in tenths of a second on this controller. 36001 and
+    // out-of-range values cannot describe a usable phase boundary.
+    const remaining = reading?.rawRemaining;
+    const transition: SignalReading["transition"] =
+      observedAt !== null &&
+      signal?.status === "normal" &&
+      status !== "UNKNOWN" &&
+      remaining != null &&
+      Number.isInteger(remaining) &&
+      remaining >= 0 &&
+      remaining < 36000
+        ? {
+            at: observedAt + remaining * 100,
+            next: status === "RED" ? "GREEN" : "RED",
+            verified: true,
+          }
+        : undefined;
     return {
       ...crossing,
       intersection: "난곡사거리",
@@ -59,6 +77,9 @@ function markerRows(
         status,
         observedAt,
         validUntil: observedAt === null ? null : observedAt + delayThresholdMs,
+        estimateUntil:
+          transition && observedAt !== null ? observedAt + 18_000 : undefined,
+        transition,
       },
     };
   });
