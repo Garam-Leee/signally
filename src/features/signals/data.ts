@@ -48,7 +48,15 @@ export function nearbyCrossroads(rows: readonly Crossroad[]) {
   const centers = rows.filter(
     (row) => row.itstNm.replace(/\s/g, "") === "난곡사거리",
   );
-  const center = centers.length === 1 ? centers[0] : null;
+  const first = centers[0];
+  const center =
+    first &&
+    centers.every(
+      ({ latitude, longitude }) =>
+        latitude === first.latitude && longitude === first.longitude,
+    )
+      ? first
+      : null;
   const nearby = center
     ? rows
         .map((row) => ({ ...row, distance: distanceMeters(center, row) }))

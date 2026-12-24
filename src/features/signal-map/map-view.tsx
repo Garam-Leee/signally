@@ -3,7 +3,7 @@
 import { mapAssetPath } from "./asset-path";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { MapEngine, MapProvider } from "./map-engine";
 import { createLibreMap } from "./maplibre-engine";
@@ -30,10 +30,19 @@ export function MapView({
   allowDemo,
   naverClientId,
   initialProvider,
+  intersectionSnapshot,
+  historicalSignals,
+  localLive,
 }: {
+  localLive?: { rows: VisibleCrossing[]; controls: ReactNode };
   allowDemo: boolean;
   naverClientId: string;
   initialProvider: MapProvider;
+  intersectionSnapshot?: VisibleCrossing[];
+  historicalSignals?: Record<
+    string,
+    { observedAt: number; lines: readonly string[] }
+  >;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
@@ -44,7 +53,12 @@ export function MapView({
     "loading",
   );
   const [mode, setMode] = useState<DataMode>(allowDemo ? "DEMO" : "LIVE");
-  const [crossings, setCrossings] = useState<VisibleCrossing[]>([]);
+  const [loadedCrossings, setCrossings] = useState<VisibleCrossing[]>(
+    intersectionSnapshot ?? [],
+  );
+  const crossings = localLive?.rows ?? loadedCrossings;
+  const initialZoom = localLive ? 18.05 : homeZoom;
+  const usesLocalLive = Boolean(localLive);
   const [selected, setSelected] = useState<string | null>(null);
   const [dataError, setDataError] = useState(false);
   const [{ now, start }, setClock] = useState({ now: 0, start: 0 });
@@ -78,8 +92,9 @@ export function MapView({
               naverClientId,
               { ready, error },
               controller.signal,
+              initialZoom,
             )
-          : createLibreMap(element, { ready, error });
+          : createLibreMap(element, { ready, error }, initialZoom);
       if (!instance) return;
       if (controller.signal.aborted) {
         instance.destroy();
@@ -118,7 +133,7 @@ export function MapView({
       unsubscribe?.();
       engine?.destroy();
     };
-  }, [provider, naverClientId]);
+  }, [provider, naverClientId, initialZoom]);
 
   useEffect(() => {
     const tick = () => {
@@ -135,6 +150,7 @@ export function MapView({
 
   useEffect(() => {
     if (!bounds || mapState !== "ready") return;
+    if (intersectionSnapshot || usesLocalLive) return;
     const controller = new AbortController();
     const provider = mode === "DEMO" ? demoProvider : liveProvider;
     provider
@@ -155,7 +171,7 @@ export function MapView({
         }
       });
     return () => controller.abort();
-  }, [bounds, mapState, mode]);
+  }, [bounds, mapState, mode, intersectionSnapshot, usesLocalLive]);
 
   function changeMode(next: DataMode) {
     if (next === mode) return;
@@ -207,7 +223,7 @@ export function MapView({
   function resetArea() {
     location.stopFollowing();
     setSelected(null);
-    map?.move({ center, zoom: homeZoom });
+    map?.move({ center, zoom: initialZoom });
   }
 
   const active = crossings.find((crossing) => crossing.id === selected) ?? null;
@@ -290,7 +306,7 @@ export function MapView({
       </header>
       <div className="map-stage">
         <div
-          className={`map-canvas map-provider-${provider}`}
+          className="map-canvas"
           key={provider}
           ref={container}
           aria-label="신호등 탐색 지도"
@@ -310,9 +326,14 @@ export function MapView({
             <Icon name="info" className="size-4" />
             {mode === "DEMO"
               ? "DEMO · 실제 신호 아님"
-              : "LIVE · 신호 연결 준비 중"}
+              : intersectionSnapshot
+                ? "서울시 교차로 위치 · 2026-10-20"
+                : localLive
+                  ? "LIVE · 난곡사거리 검증"
+                  : "LIVE · 신호 연결 준비 중"}
           </p>
         </div>
+        {localLive?.controls}
         {(allowDemo || (provider === "naver" && mapState === "error")) && (
           <div className="map-provider-switch" aria-label="지도 공급원">
             <button
@@ -358,6 +379,9 @@ export function MapView({
           reading={active ? displayReading(active, mode, now, start) : null}
           mode={mode}
           count={crossings.length}
+          intersectionSnapshot={Boolean(intersectionSnapshot)}
+          localLive={usesLocalLive}
+          historicalSignal={active ? historicalSignals?.[active.id] : undefined}
           close={() => setSelected(null)}
         />
       </div>

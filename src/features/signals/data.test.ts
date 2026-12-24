@@ -56,8 +56,15 @@ test("Haversine filters 500 meters and requires an unambiguous center", () => {
     ["1", "2"],
   );
   assert.equal(nearbyCrossroads([near, far]).center, null);
+  assert.deepEqual(
+    nearbyCrossroads([center, { ...center, itstId: "4" }]).nearby.map(
+      ({ itstId }) => itstId,
+    ),
+    ["1", "4"],
+  );
   assert.equal(
-    nearbyCrossroads([center, { ...center, itstId: "4" }]).center,
+    nearbyCrossroads([center, { ...center, itstId: "4", latitude: 37.1 }])
+      .center,
     null,
   );
 });

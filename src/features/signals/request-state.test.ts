@@ -8,7 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { priorLimit } from "./request-status.ts";
 
-test("persisted cooldown blocks requests without spending slots", async (t) => {
+test("persisted cooldown and MAP cache avoid extra requests", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "signally-rate-test-"));
   const cwd = process.cwd();
   const priorEnv = {
@@ -50,7 +50,7 @@ test("persisted cooldown blocks requests without spending slots", async (t) => {
   );
   syncBuiltinESMExports();
   const time = t.mock.method(Date, "now", () => priorLimit.retryAt - 1);
-  const { probeMap } = await import("./td-data.ts");
+  const { inspectSignals, probeMap } = await import("./td-data.ts");
   const { getRequestOverview, readRequestState } =
     await import("./request-state.ts");
   assert.equal((await probeMap()).issue, "blocked");
@@ -70,4 +70,47 @@ test("persisted cooldown blocks requests without spending slots", async (t) => {
   assert.equal((await probeMap()).issue, "blocked");
   assert.equal((await getRequestOverview()).used, 6);
   assert.equal(fakeGet.mock.callCount(), 1);
+
+  time.mock.mockImplementation(() => priorLimit.retryAt + 120_000);
+  const requestedPages: string[] = [];
+  fakeGet.mock.mockImplementation(
+    (
+      url: URL,
+      _options: https.RequestOptions,
+      callback: (response: EventEmitter) => void,
+    ) => {
+      const page = url.searchParams.get("pageNo") ?? "";
+      requestedPages.push(page);
+      const response = Object.assign(new EventEmitter(), {
+        statusCode: 200,
+        headers: {},
+      });
+      queueMicrotask(() => {
+        callback(response);
+        response.emit(
+          "data",
+          Buffer.from(
+            JSON.stringify(
+              page === "1"
+                ? [
+                    {
+                      itstId: "1",
+                      itstNm: "검증용 교차로",
+                      mapCtptIntLat: 37,
+                      mapCtptIntLot: 127,
+                    },
+                  ]
+                : [],
+            ),
+          ),
+        );
+        response.emit("end");
+      });
+      return new EventEmitter();
+    },
+  );
+  assert.deepEqual(await probeMap(), { issue: null, rows: 1 });
+  assert.equal((await inspectSignals()).mapStop, "end");
+  assert.deepEqual(requestedPages, ["1", "2"]);
+  assert.equal((await getRequestOverview()).used, 8);
 });

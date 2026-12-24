@@ -55,6 +55,7 @@ export function Inspector({
     overview,
     inspection: null,
     probe: null,
+    signalProbe: null,
     issue: null,
   });
   const { state, used, limit, blocked, busy } = current.overview;
@@ -131,7 +132,48 @@ export function Inspector({
           </button>
         </form>
       </div>
+      <form action={action} className="flex flex-wrap items-end gap-3">
+        <input type="hidden" name="mode" value="signal" />
+        <label className="flex flex-col gap-1 text-sm">
+          교차로 ID
+          <input
+            name="itstId"
+            defaultValue="20386"
+            inputMode="numeric"
+            pattern="[0-9]{1,5}"
+            required
+            className="rounded border border-slate-300 px-3 py-2"
+          />
+        </label>
+        <button
+          disabled={disabled}
+          className="rounded border border-emerald-800 px-4 py-2 text-emerald-900 disabled:opacity-50"
+        >
+          실시간 신호 1회 확인
+        </button>
+      </form>
       <div aria-live="polite">
+        {current.signalProbe?.signal && (
+          <div className="space-y-1">
+            <p>
+              교차로 {current.signalProbe.itstId} ·{" "}
+              {labels[current.signalProbe.signal.status]} ·{" "}
+              {displayTime(current.signalProbe.signal.timestamp ?? undefined)}
+            </p>
+            {current.signalProbe.signal.readings.length ? (
+              <ul className="list-disc pl-5">
+                {current.signalProbe.signal.readings.map((reading) => (
+                  <li key={reading.code}>
+                    {directions[reading.code]} · {reading.rawState ?? "—"} ·
+                    잔여 원본 {reading.rawRemaining ?? "—"}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>응답에 보행 신호 값이 없습니다.</p>
+            )}
+          </div>
+        )}
         {current.issue && <p>{labels[current.issue]}</p>}
         {current.probe?.rows != null && (
           <p>실제 MAP 첫 페이지 · 최상위 JSON 배열 · {current.probe.rows}행</p>

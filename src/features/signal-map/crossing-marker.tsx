@@ -50,7 +50,7 @@ export function CrossingMarker({
       className={`crossing-marker signal-${reading.status.toLowerCase()}`}
       style={{ left: x, top: y }}
       aria-pressed={selected}
-      aria-label={`${crossing.intersection} ${crossing.name}, ${statusLabel[reading.status]}`}
+      aria-label={`${crossing.intersection} ${crossing.name}, ${statusLabel[reading.status]}${reading.estimated ? ", 추정" : ""}`}
       onClick={onSelect}
     >
       <span className="crossing-marker-art">
@@ -66,7 +66,7 @@ export function CrossingMarker({
         <span className="crossing-marker-label">
           {reading.seconds === null
             ? statusLabel[reading.status]
-            : `${reading.seconds}초`}
+            : `${reading.estimated ? "약 " : ""}${reading.seconds}초`}
         </span>
       </span>
     </button>

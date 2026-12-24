@@ -18,6 +18,7 @@ export type SignalReading = {
   status: Exclude<SignalStatus, "STALE">;
   observedAt: number | null;
   validUntil: number | null;
+  estimateUntil?: number;
   transition?: { at: number; next: SignalColor; verified: true };
 };
 export type VisibleCrossing = Crossing & {
@@ -136,7 +137,17 @@ export function displayReading(
         };
   let status: SignalStatus = reading.status;
   const hasTimestamp = reading.observedAt !== null && reading.observedAt <= now;
-  if (reading.validUntil !== null && reading.validUntil <= now)
+  const estimated =
+    !demo &&
+    hasTimestamp &&
+    (status === "RED" || status === "GREEN") &&
+    reading.validUntil !== null &&
+    reading.validUntil <= now &&
+    reading.estimateUntil !== undefined &&
+    now < reading.estimateUntil &&
+    reading.transition?.verified === true &&
+    now < reading.transition.at;
+  if (reading.validUntil !== null && reading.validUntil <= now && !estimated)
     status = "STALE";
   else if (
     !demo &&
@@ -164,6 +175,7 @@ export function displayReading(
     seconds: canCount ? Math.ceil((transition.at - now) / 1000) : null,
     next: canCount ? transition.next : null,
     observedAt: reading.observedAt,
+    ...(estimated ? { estimated: true as const } : {}),
   };
 }
 

@@ -12,6 +12,9 @@ export function CrossingBottomSheet({
   reading,
   mode,
   count,
+  intersectionSnapshot,
+  localLive,
+  historicalSignal,
   close,
   sheetRef,
 }: {
@@ -19,6 +22,9 @@ export function CrossingBottomSheet({
   reading: DisplayReading | null;
   mode: DataMode;
   count: number;
+  intersectionSnapshot?: boolean;
+  localLive?: boolean;
+  historicalSignal?: { observedAt: number; lines: readonly string[] };
   close: () => void;
   sheetRef: Ref<HTMLElement>;
 }) {
@@ -28,7 +34,13 @@ export function CrossingBottomSheet({
       ref={sheetRef}
       className="map-sheet"
       data-expanded={expanded}
-      aria-label={expanded ? "횡단보도 신호 상세" : "지도 신호 요약"}
+      aria-label={
+        expanded
+          ? intersectionSnapshot
+            ? "교차로 상세"
+            : "횡단보도 신호 상세"
+          : "지도 신호 요약"
+      }
     >
       <span className="sheet-handle" aria-hidden="true" />
       {crossing && reading ? (
@@ -58,6 +70,7 @@ export function CrossingBottomSheet({
             </div>
             {reading.seconds !== null && reading.next ? (
               <p className="sheet-count">
+                {reading.estimated ? "약 " : ""}
                 {reading.seconds}
                 <span>초</span>
               </p>
@@ -65,6 +78,22 @@ export function CrossingBottomSheet({
               <p className="sheet-unavailable">정보 확인 중</p>
             )}
           </div>
+          {historicalSignal && (
+            <div className="text-sm">
+              <p className="font-semibold">
+                서울시 보행 신호 이력 ·{" "}
+                {new Date(historicalSignal.observedAt).toLocaleString("ko-KR", {
+                  timeZone: "Asia/Seoul",
+                })}{" "}
+                KST
+              </p>
+              <ul>
+                {historicalSignal.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="sheet-meta">
             <span className="sheet-update">
               <Icon name="clock" className="size-3.5" />
@@ -77,15 +106,19 @@ export function CrossingBottomSheet({
                   }) + " KST"}
             </span>
             <span className="sheet-source">
-              {mode === "DEMO"
-                ? "DEMO · 시뮬레이션"
-                : reading.status === "STALE"
-                  ? "LIVE · 지연"
-                  : reading.observedAt === null ||
-                      reading.status === "UNAVAILABLE" ||
-                      reading.status === "UNKNOWN"
-                    ? "LIVE · 미제공"
-                    : "LIVE · 실시간"}
+              {intersectionSnapshot
+                ? "서울시 교차로 MAP"
+                : mode === "DEMO"
+                  ? "DEMO · 시뮬레이션"
+                  : reading.estimated
+                    ? "LIVE · 마지막 패킷 기반 추정"
+                    : reading.status === "STALE"
+                      ? "LIVE · 지연"
+                      : reading.observedAt === null ||
+                          reading.status === "UNAVAILABLE" ||
+                          reading.status === "UNKNOWN"
+                        ? "LIVE · 미제공"
+                        : "LIVE · 실시간"}
             </span>
           </div>
         </div>
@@ -96,13 +129,23 @@ export function CrossingBottomSheet({
               <Icon name="pin" className="size-5" />
             </span>
             <div>
-              <h2>{mode === "DEMO" ? "주변 횡단보도" : "실시간 신호 정보"}</h2>
+              <h2>
+                {intersectionSnapshot
+                  ? "반경 500m 교차로"
+                  : mode === "DEMO"
+                    ? "주변 횡단보도"
+                    : "실시간 신호 정보"}
+              </h2>
               <p>
-                {mode === "LIVE"
-                  ? "실시간 데이터 연결 준비 중"
-                  : count
-                    ? `현재 지도에 데모 신호 ${count}개`
-                    : "현재 지도에 데모 신호가 없어요"}
+                {intersectionSnapshot
+                  ? `공개 CSV 위치 ${count}곳 · 실시간 신호 미검증`
+                  : mode === "LIVE"
+                    ? localLive
+                      ? "난곡사거리 횡단보도 마커를 눌러 상태를 확인하세요."
+                      : "실시간 데이터 연결 준비 중"
+                    : count
+                      ? `현재 지도에 데모 신호 ${count}개`
+                      : "현재 지도에 데모 신호가 없어요"}
               </p>
             </div>
           </div>
